@@ -382,6 +382,7 @@ async function loadEventNotes(eventId) {
   notesEventId = eventId || null;
   const box = $("evNotesList");
   if (!box) return;
+  box.innerHTML = "";
   if (!eventId) {
     box.innerHTML = pendingNotes.length
       ? pendingNotes.map((msg, i) => `<div class="note-item"><div class="meta"><strong>You</strong> writes:</div><div class="note-text">${msg.replace(/</g,"<")}</div><button class="btn btn-danger" data-pending-del="${i}">Remove</button></div>`).join("")
@@ -453,9 +454,12 @@ function openEventModal(dateISO, eventId, asCopy) {
   $("evAvailIn").onclick = () => setDot(availDate, "AVAILABLE");
   $("evAvailOut").onclick = () => setDot(availDate, "UNAVAILABLE");
   $("eventModal").classList.add("open");
-  if (!eventId || asCopy) pendingNotes = [];
-  loadEventAlerts(eventId && !asCopy ? eventId : null);
-  loadEventNotes(eventId && !asCopy ? eventId : null);
+  notesEventId = (eventId && !asCopy) ? eventId : null;
+  if (!notesEventId) pendingNotes = [];
+  const notesBox = $("evNotesList");
+  if (notesBox) notesBox.innerHTML = "";
+  loadEventAlerts(notesEventId);
+  loadEventNotes(notesEventId);
 }
 async function saveEvent() {
   const payload = {
