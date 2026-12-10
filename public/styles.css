@@ -412,3 +412,6 @@ body:not(.is-admin) #evVenue{
 
 #upcomingMap{height:min(70vh,520px);width:100%;border-radius:12px;border:1px solid var(--line);z-index:1}
 .upcoming-view.on,.upcoming-filter.on{border-color:var(--accent);background:rgba(232,184,74,.12)}
+
+.in-tally{color:#9fd59f}
+.out-tally{color:#f0a0a0}

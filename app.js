@@ -269,7 +269,7 @@ function renderCalendar() {
         if (status === "UNAVAILABLE") outn++;
       });
       if (inn + outn > 0) {
-        extra = `<div class="glance" data-roster="both" data-date="${iso}"><div>${inn} in</div><div>${outn} out</div></div>`;
+        extra = `<div class="glance" data-roster="both" data-date="${iso}"><div class="in-tally">${inn} in</div><div class="out-tally">${outn} out</div></div>`;
       }
     }
     const mine = getAvail(state.currentBandId, state.currentUserId, iso);
@@ -374,6 +374,7 @@ async function loadEventAlerts(eventId) {
 }
 
 let notesEventId = null;
+let pendingNotes = [];
 function noteAuthor(n) {
   return displayName({ firstName: n.firstName, lastName: n.lastName, name: n.name });
 }
@@ -381,7 +382,12 @@ async function loadEventNotes(eventId) {
   notesEventId = eventId || null;
   const box = $("evNotesList");
   if (!box) return;
-  if (!eventId) { box.innerHTML = ""; return; }
+  if (!eventId) {
+    box.innerHTML = pendingNotes.length
+      ? pendingNotes.map((msg, i) => `<div class="note-item"><div class="meta"><strong>You</strong> writes:</div><div class="note-text">${msg.replace(/</g,"<")}</div><button class="btn btn-danger" data-pending-del="${i}">Remove</button></div>`).join("")
+      : `<div class="hint">No notes yet.</div>`;
+    return;
+  }
   try {
     const rows = await api("/api/events/" + eventId + "/notes");
     box.innerHTML = rows.length ? rows.map(n => {
@@ -447,6 +453,7 @@ function openEventModal(dateISO, eventId, asCopy) {
   $("evAvailIn").onclick = () => setDot(availDate, "AVAILABLE");
   $("evAvailOut").onclick = () => setDot(availDate, "UNAVAILABLE");
   $("eventModal").classList.add("open");
+  if (!eventId || asCopy) pendingNotes = [];
   loadEventAlerts(eventId && !asCopy ? eventId : null);
   loadEventNotes(eventId && !asCopy ? eventId : null);
 }
@@ -461,8 +468,18 @@ async function saveEvent() {
 
   };
   try {
-    if (editingEventId && !duplicating) await api("/api/events/" + editingEventId, { method: "PUT", body: payload });
-    else await api("/api/events", { method: "POST", body: payload });
+    let saved;
+    if (editingEventId && !duplicating) {
+      saved = await api("/api/events/" + editingEventId, { method: "PUT", body: payload });
+    } else {
+      saved = await api("/api/events", { method: "POST", body: payload });
+      if (saved && saved.id && pendingNotes.length) {
+        for (const msg of pendingNotes) {
+          try { await api("/api/events/" + saved.id + "/notes", { method: "POST", body: { message: msg } }); } catch {}
+        }
+        pendingNotes = [];
+      }
+    }
     $("eventModal").classList.remove("open");
     editingEventId = null; duplicating = false;
     await loadState();
@@ -735,9 +752,14 @@ if ($("evDate")) {
 $("cancelEvent").onclick = () => $("eventModal").classList.remove("open");
 $("saveEvent").onclick = saveEvent;
 if ($("evNoteAdd")) $("evNoteAdd").onclick = async () => {
-  if (!notesEventId) { toast("Save the event first, then add notes."); return; }
   const message = ($("evNoteInput").value || "").trim();
   if (!message) return;
+  if (!notesEventId) {
+    pendingNotes.push(message);
+    $("evNoteInput").value = "";
+    loadEventNotes(null);
+    return;
+  }
   try {
     await api("/api/events/" + notesEventId + "/notes", { method: "POST", body: { message } });
     $("evNoteInput").value = "";
@@ -753,6 +775,12 @@ document.addEventListener("click", async (e) => {
       await api("/api/events/" + notesEventId + "/notes/" + e.target.dataset.noteEdit, { method: "PUT", body: { message: next } });
       await loadEventNotes(notesEventId);
     } catch (err) { toast(err.message); }
+  }
+  if (e.target.dataset.pendingDel != null) {
+    const i = Number(e.target.dataset.pendingDel);
+    if (Number.isFinite(i)) pendingNotes.splice(i, 1);
+    loadEventNotes(null);
+    return;
   }
   if (e.target.dataset.noteDel && notesEventId) {
     if (!confirm("Delete this note?")) return;
