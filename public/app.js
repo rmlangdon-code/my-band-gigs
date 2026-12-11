@@ -479,7 +479,7 @@ function openEventModal(dateISO, eventId, asCopy) {
     setTimeout(() => {
       ["evTitle","evVenue","evAddress"].forEach(id => { const el = $(id); if (el) el.value = ""; });
       if ($("evNoteInput")) $("evNoteInput").value = "";
-    }, 50);
+    }, 100);
   }
 }
 async function saveEvent() {
