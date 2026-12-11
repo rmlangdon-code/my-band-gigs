@@ -390,8 +390,10 @@ async function loadEventNotes(eventId) {
     return;
   }
   try {
-    const rows = await api("/api/events/" + eventId + "/notes");
-    box.innerHTML = rows.length ? rows.map(n => {
+    const rows = await api("/api/events/" + encodeURIComponent(eventId) + "/notes");
+    // Only show notes that belong to this exact event
+    const mine = (rows || []).filter(n => !n.eventId || n.eventId === eventId);
+    box.innerHTML = mine.length ? mine.map(n => {
       const mine = n.userId === state.currentUserId;
       const can = mine || isAdmin();
       return `<div class="note-item" data-note="${n.id}">
