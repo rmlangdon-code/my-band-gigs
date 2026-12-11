@@ -493,9 +493,19 @@ async function saveEvent() {
 
   };
   try {
+    // Grab any note typed in the box so Save attaches it without a separate Add click
+    const typed = ($("evNoteInput") && $("evNoteInput").value || "").trim();
+    if (typed) pendingNotes.push(typed);
     let saved;
     if (editingEventId && !duplicating) {
       saved = await api("/api/events/" + editingEventId, { method: "PUT", body: payload });
+      if (saved && pendingNotes.length) {
+        for (const msg of pendingNotes) {
+          try { await api("/api/events/" + editingEventId + "/notes", { method: "POST", body: { message: msg } }); }
+          catch (err) { toast("Note failed: " + (err.message || "unknown")); }
+        }
+        pendingNotes = [];
+      }
     } else {
       saved = await api("/api/events", { method: "POST", body: payload });
       if (saved && saved.id && pendingNotes.length) {
