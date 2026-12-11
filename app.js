@@ -427,9 +427,12 @@ function openEventModal(dateISO, eventId, asCopy) {
     return b ? `<option value="${b.id}">${b.name}</option>` : "";
   }).join("");
   $("evBand").value = ev?.bandId || (isMergedView() ? ids[0] : state.currentBandId) || ids[0];
-  $("evTitle").value = "";
-  $("evVenue").value = "";
-  if ($("evAddress")) $("evAddress").value = "";
+  ["evTitle","evVenue","evAddress"].forEach(id => {
+    const el = $(id);
+    if (!el) return;
+    el.value = "";
+    el.setAttribute("autocomplete", "off");
+  });
   $("evTitle").value = ev?.title || "";
   $("evType").value = ev?.type || "gig";
   const isoDate = ev?.date || dateISO || toISODate(viewYear, viewMonth, 1);
@@ -468,6 +471,12 @@ function openEventModal(dateISO, eventId, asCopy) {
   if (notesBox) notesBox.innerHTML = "";
   loadEventAlerts(notesEventId);
   loadEventNotes(notesEventId);
+  if (!eventId && !asCopy) {
+    setTimeout(() => {
+      ["evTitle","evVenue","evAddress"].forEach(id => { const el = $(id); if (el) el.value = ""; });
+      if ($("evNoteInput")) $("evNoteInput").value = "";
+    }, 50);
+  }
 }
 async function saveEvent() {
   const payload = {
@@ -487,9 +496,12 @@ async function saveEvent() {
       saved = await api("/api/events", { method: "POST", body: payload });
       if (saved && saved.id && pendingNotes.length) {
         for (const msg of pendingNotes) {
-          try { await api("/api/events/" + saved.id + "/notes", { method: "POST", body: { message: msg } }); } catch {}
+          try { await api("/api/events/" + saved.id + "/notes", { method: "POST", body: { message: msg } }); }
+          catch (err) { toast("Note failed: " + (err.message || "unknown")); }
         }
         pendingNotes = [];
+      } else if (pendingNotes.length && !(saved && saved.id)) {
+        toast("Event saved but notes could not be attached");
       }
     }
     $("eventModal").classList.remove("open");
