@@ -715,7 +715,7 @@ app.post("/api/events/:id/notes", auth, async (req, res) => {
   try {
     const ev = (await pool.query("SELECT band_id, date FROM events WHERE id=$1", [req.params.id])).rows[0];
     if (!ev) return res.status(404).json({ error: "Event not found" });
-    if (!(await memberOf(req.user.id, ev.band_id))) return res.status(403).json({ error: "Not in that band" });
+    if (!(await isAdminOf(req.user.id, ev.band_id))) return res.status(403).json({ error: "Only admins can add notes" });
     const message = (req.body.message || "").trim();
     if (!message) return res.status(400).json({ error: "Note is empty" });
     const note = { id: id(), eventId: req.params.id, userId: req.user.id, message };
@@ -733,7 +733,7 @@ app.put("/api/events/:id/notes/:noteId", auth, async (req, res) => {
     if (!found) return res.status(404).json({ error: "Note not found" });
     const ev = (await pool.query("SELECT band_id, date FROM events WHERE id=$1", [req.params.id])).rows[0];
     const admin = ev && await isAdminOf(req.user.id, ev.band_id);
-    if (found.user_id !== req.user.id && !admin) return res.status(403).json({ error: "You can only edit your own notes" });
+    if (!admin) return res.status(403).json({ error: "Only admins can edit notes" });
     const message = (req.body.message || "").trim();
     if (!message) return res.status(400).json({ error: "Note is empty" });
     await pool.query("UPDATE event_notes SET message=$1 WHERE id=$2", [message, found.id]);
@@ -749,7 +749,7 @@ app.delete("/api/events/:id/notes/:noteId", auth, async (req, res) => {
     if (!found) return res.status(404).json({ error: "Note not found" });
     const ev = (await pool.query("SELECT band_id, date FROM events WHERE id=$1", [req.params.id])).rows[0];
     const admin = ev && await isAdminOf(req.user.id, ev.band_id);
-    if (found.user_id !== req.user.id && !admin) return res.status(403).json({ error: "You can only delete your own notes" });
+    if (!admin) return res.status(403).json({ error: "Only admins can delete notes" });
     await pool.query("DELETE FROM event_notes WHERE id=$1", [found.id]);
     const who = req.user.name || "A member";
     const preview = (found.message || "").trim();

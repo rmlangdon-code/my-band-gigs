@@ -397,7 +397,7 @@ async function loadEventNotes(eventId) {
     if (notesEventId !== eventId) return;
     box.innerHTML = (notesByEvent[eventId] || []).length ? (notesByEvent[eventId] || []).map(n => {
       const mine = n.userId === state.currentUserId;
-      const can = mine || isAdmin();
+      const can = isAdmin();
       return `<div class="note-item" data-note="${n.id}">
         <div class="meta"><strong>${noteAuthor(n)}</strong> writes:</div>
         <div class="note-text">${(n.message || "").replace(/</g,"&lt;")}</div>
@@ -466,7 +466,11 @@ function openEventModal(dateISO, eventId, asCopy) {
   $("eventModal").classList.add("open");
   notesEventId = (eventId && !asCopy) ? eventId : null;
   if (!notesEventId) pendingNotes = [];
-  if ($("evNoteInput")) $("evNoteInput").value = "";
+  if ($("evNoteInput")) {
+    $("evNoteInput").value = "";
+    $("evNoteInput").style.display = isAdmin() ? "" : "none";
+  }
+  if ($("evNoteAdd")) $("evNoteAdd").style.display = isAdmin() ? "" : "none";
   const notesBox = $("evNotesList");
   if (notesBox) notesBox.innerHTML = "";
   loadEventAlerts(notesEventId);
