@@ -375,6 +375,7 @@ async function loadEventAlerts(eventId) {
 
 let notesEventId = null;
 let pendingNotes = [];
+let notesByEvent = {};
 function noteAuthor(n) {
   return displayName({ firstName: n.firstName, lastName: n.lastName, name: n.name });
 }
@@ -391,9 +392,10 @@ async function loadEventNotes(eventId) {
   }
   try {
     const rows = await api("/api/events/" + encodeURIComponent(eventId) + "/notes");
-    // Only show notes that belong to this exact event
-    const mine = (rows || []).filter(n => !n.eventId || n.eventId === eventId);
-    box.innerHTML = mine.length ? mine.map(n => {
+    notesByEvent[eventId] = rows || [];
+    // Only render if this is still the event that is open
+    if (notesEventId !== eventId) return;
+    box.innerHTML = (notesByEvent[eventId] || []).length ? (notesByEvent[eventId] || []).map(n => {
       const mine = n.userId === state.currentUserId;
       const can = mine || isAdmin();
       return `<div class="note-item" data-note="${n.id}">
@@ -425,6 +427,9 @@ function openEventModal(dateISO, eventId, asCopy) {
     return b ? `<option value="${b.id}">${b.name}</option>` : "";
   }).join("");
   $("evBand").value = ev?.bandId || (isMergedView() ? ids[0] : state.currentBandId) || ids[0];
+  $("evTitle").value = "";
+  $("evVenue").value = "";
+  if ($("evAddress")) $("evAddress").value = "";
   $("evTitle").value = ev?.title || "";
   $("evType").value = ev?.type || "gig";
   const isoDate = ev?.date || dateISO || toISODate(viewYear, viewMonth, 1);
@@ -458,6 +463,7 @@ function openEventModal(dateISO, eventId, asCopy) {
   $("eventModal").classList.add("open");
   notesEventId = (eventId && !asCopy) ? eventId : null;
   if (!notesEventId) pendingNotes = [];
+  if ($("evNoteInput")) $("evNoteInput").value = "";
   const notesBox = $("evNotesList");
   if (notesBox) notesBox.innerHTML = "";
   loadEventAlerts(notesEventId);
